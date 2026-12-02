@@ -3400,8 +3400,9 @@ class DynamicRoutingSession:
     def stim_frame_time_sources(self) -> dict[str, npt.NDArray[np.int8]]:
         """Per-frame timing source for each stim with frame times: 0 = measured, 1 =
         interpolated inside a replayed sync interval (see `sync_patch`), 2 = vsync + constant
-        lag in a photodiode block (the frame's diode flip was misassigned; see
-        `npc_stim.BlockDisplayTimes.frame_source`)."""
+        lag in a photodiode block (the frame's diode flip was misassigned), 3 = ambiguous: an
+        unmeasured frame between diode flips in a box-N block, placed from a vsync that may be a
+        refresh or more late (see `npc_stim.BlockDisplayTimes.frame_source`)."""
         return {
             k: (
                 np.zeros(len(v.display_times), dtype=np.int8)
@@ -4579,9 +4580,17 @@ class DynamicRoutingSurfaceRecording(DynamicRoutingSession):
             )
             if is_tip_channel_bank
         }
+        # from tracked_sessions.yaml `surface_recording_probe_letters_to_skip`, e.g. probes whose
+        # channel bank didn't switch, so the surface recording is a repeat of the tip bank, even
+        # though settings.xml says it switched (699847_2024-04-16)
+        # (session kwargs are set as plain attributes: the underscore name is kept for back compat)
         manual_skip = {
             npc_session.ProbeRecord(letter)
-            for letter in getattr(self, "_surface_recording_probe_letters_to_skip", "")
+            for letter in (
+                getattr(self, "surface_recording_probe_letters_to_skip", None)
+                or getattr(self, "_surface_recording_probe_letters_to_skip", None)
+                or ""
+            )
         }
         try:
             main_rec_probes_to_skip = set(self.main_recording.probe_letters_to_skip)
@@ -4592,7 +4601,7 @@ class DynamicRoutingSurfaceRecording(DynamicRoutingSession):
             main_rec_probes_to_skip = set()
         return tuple(
             sorted(
-                (main_rec_probes_to_skip | probes_with_tip_channel_bank) - manual_skip
+                main_rec_probes_to_skip | probes_with_tip_channel_bank | manual_skip
             )
         )
 
