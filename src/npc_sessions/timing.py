@@ -2289,6 +2289,73 @@ def mask_unknown_stim_recordings(
     return tuple(None if m else r for r, m in zip(recordings, mask))
 
 
+MIN_MEASURED_LATENCIES_PER_NAME = 5
+"""Measured trials needed to use a waveform's own median latency (else the file's median)"""
+
+
+def fill_unmeasured_latencies(
+    recordings: Sequence[Any] | None, name: str = ""
+) -> tuple[Any, ...] | None:
+    """NI-DAQ stim recordings with unmeasured trials (`NullRecording`, nan latency: no
+    NI-DAQ data, e.g. ephys stopped before the task did, samples lost, or alignment failed)
+    given the median latency of measured trials, instead of falling back to the trigger
+    frame's time (latency 0, e.g. ~61 ms early in 644866_2023-02-07).
+
+    The median is per waveform name if that waveform has at least
+    `MIN_MEASURED_LATENCIES_PER_NAME` measured trials, otherwise over all measured trials.
+    Applied only if at least as many trials are measured as unmeasured; otherwise
+    unchanged (trigger time used), with a warning.
+    """
+    import npc_samstim
+
+    if recordings is None:
+        return None
+
+    def is_measured(r: Any) -> bool:
+        return (
+            r is not None
+            and not isinstance(r, npc_samstim.NullRecording)
+            and r.latency is not None
+            and np.isfinite(r.latency)
+        )
+
+    unmeasured = [
+        i
+        for i, r in enumerate(recordings)
+        if isinstance(r, npc_samstim.NullRecording) and r.presentation is not None
+    ]
+    if not unmeasured:
+        return tuple(recordings)
+    measured = [r for r in recordings if is_measured(r)]
+    if len(measured) < len(unmeasured):
+        logger.warning(
+            f"{name}: {len(unmeasured)} stim recordings without a measured latency and only "
+            f"{len(measured)} with: unmeasured onsets left at the trigger frame time"
+        )
+        return tuple(recordings)
+    overall = float(np.median([r.latency for r in measured]))
+    by_name: dict[str, list[float]] = {}
+    for r in measured:
+        by_name.setdefault(r.name, []).append(float(r.latency))
+    filled = list(recordings)
+    for i in unmeasured:
+        r = recordings[i]
+        lats = by_name.get(r.name, [])
+        latency = (
+            float(np.median(lats))
+            if len(lats) >= MIN_MEASURED_LATENCIES_PER_NAME
+            else overall
+        )
+        filled[i] = npc_samstim.FlexStimRecording(
+            presentation=r.presentation, latency=latency
+        )
+    logger.info(
+        f"{name}: {len(unmeasured)} stim recordings without a measured latency given the "
+        f"median measured latency ({len(measured)} measured; overall median {overall * 1e3:.1f} ms)"
+    )
+    return tuple(filled)
+
+
 # -------------------------------------------------------------------------- tables
 
 

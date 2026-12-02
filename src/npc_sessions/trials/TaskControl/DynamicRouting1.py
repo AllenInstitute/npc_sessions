@@ -194,13 +194,14 @@ class DynamicRouting1(TaskControl):
             recording_dirs := getattr(self, "_ephys_recording_dirs", None)
         ) is not None:
             assert recording_dirs is not None
-            self._cached_aud_stim_recordings = (
+            self._cached_aud_stim_recordings = timing.fill_unmeasured_latencies(
                 npc_samstim.get_stim_latencies_from_nidaq_recording(
                     self._hdf5_path,
                     sync=self._sync,
                     recording_dirs=recording_dirs,
                     waveform_type="sound",
-                )
+                ),
+                name=f"{npc_io.from_pathlike(self._hdf5_path).stem} sound",
             )
         else:
             self._cached_aud_stim_recordings = None
