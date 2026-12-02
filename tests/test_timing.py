@@ -928,3 +928,33 @@ def test_barcode_spans_cover_npc_ephys_padding() -> None:
     ephys_cut = [(a - pad, z + pad) for a, z in intervals]
     assert not npc_sync.in_intervals(on, ephys_cut).any()
     assert not npc_sync.in_intervals(off, ephys_cut).any()
+
+
+# ------------------------------------------------------------------ unlocated drops fail
+
+
+def test_unlocated_drops_fail_the_session(files, dropped_files, flicker_files) -> None:
+    """A replayed run whose drops weren't seen on >= 2 cameras (`files`: one camera) is only
+    assumed to have its drops at its start: refused. Located drops and clean files pass."""
+    patch = timing.get_sync_patch("s", files["sync"], [files["stim"]])
+    assert patch.timebase is not None and patch.timebase.has_assumed_drops
+    assert "not located on periodic lines" in timing.unlocated_drops_reason(patch)
+    with pytest.raises(timing.UnlocatedSyncDropError, match="^s: "):
+        timing.check_drops_located(patch, "s")
+    located = timing.get_sync_patch("s", dropped_files["sync"], [dropped_files["stim"]])
+    assert located.invalid_intervals and timing.unlocated_drops_reason(located) is None
+    timing.check_drops_located(located)
+    clean = timing.get_sync_patch("s", flicker_files["sync"], [flicker_files["stim"]])
+    assert timing.unlocated_drops_reason(clean) is None
+    timing.check_drops_located(None)
+
+
+def test_replayed_intervals_without_a_timebase_fail(files) -> None:
+    import dataclasses
+
+    patch = timing.get_sync_patch("s", files["sync"], [files["stim"]])
+    no_tb = dataclasses.replace(patch, timebase=None)
+    assert "no timebase" in timing.unlocated_drops_reason(no_tb)
+    assert timing.unlocated_drops_reason(
+        dataclasses.replace(no_tb, invalid_intervals=())
+    ) is None

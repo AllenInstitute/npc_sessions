@@ -3035,7 +3035,10 @@ class DynamicRoutingSession:
         """Corrections to the sync file: photodiode phantom flicker and glitches removed (every
         session), the file's timebase (dropped and replayed acquisition buffers), and
         reconstructed/unknown edges inside the intervals whose data was lost (if any). See
-        `npc_sessions.timing`."""
+        `npc_sessions.timing`.
+
+        Raises `npc_sessions.timing.UnlocatedSyncDropError` if the file has replayed data
+        whose dropped buffers couldn't be located (`timing.check_drops_located`)."""
         from npc_sessions import timing
 
         recording_dirs = None
@@ -3050,12 +3053,16 @@ class DynamicRoutingSession:
                 logger.warning(
                     f"{self.id}: no ephys recording dirs for the sync patch: {exc!r}"
                 )
-        return timing.get_sync_patch(
+        patch = timing.get_sync_patch(
             str(self.id),
             self._raw_sync_data,
             self.stim_paths,
             ephys_recording_dirs=recording_dirs,
         )
+        # replayed runs whose drops weren't located (< 2 cameras): data before the run may be
+        # displaced with nothing to detect it, so the session fails
+        timing.check_drops_located(patch, str(self.id))
+        return patch
 
     @cached_property
     def sync_data(self) -> npc_sync.SyncDataset:

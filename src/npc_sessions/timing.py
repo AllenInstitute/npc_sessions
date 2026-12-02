@@ -61,6 +61,13 @@ Policy decisions (outputs/sync-frame-timing-upgrade-plan.md, notes/sync-patching
 - dropped buffers are corrected by the patch's timebase (builder 5). A file whose barcode
   onset intervals are still irregular on that timebase (`timebase_discontinuities`: a drop
   the cameras couldn't locate) is not corrected: npc_stim still refuses it
+- a replayed run whose drops weren't located on periodic lines (`Timebase.has_assumed_drops`:
+  fewer than 2 cameras running, so the drops are only assumed to be at the start of the run),
+  or replayed data in a file with no timebase (not a 32-bit counter file), fails the session
+  (`check_drops_located`, raised from `DynamicRoutingSession.sync_patch`; decided
+  2026-12-01). The drop can be up to ~20 s before the run, and data recorded in between
+  would be left early by a buffer per drop with nothing to detect it: barcodes on either side
+  are on time and the vsync gap gate allows 1 ms where a displaced anchor is 0.42 ms off
 - replayed intervals are NOT `invalid_times` (decided 2026-11-18): frame times are
   reconstructed there, so trials overlapping them are kept
 - licks inside replayed intervals are reconstructed from `lickFrames` (+-1/2 frame) on the
@@ -187,6 +194,46 @@ REWARD_LATENCY_MAX_SEC = 0.005
 
 class SyncTimingError(ValueError):
     """A sync file or block failed a timing gate."""
+
+
+class UnlocatedSyncDropError(SyncTimingError):
+    """A sync file has replayed data whose dropped buffers weren't located: the session is
+    not usable (see `check_drops_located`)."""
+
+
+def unlocated_drops_reason(patch: npc_sync.SyncPatch | None) -> str | None:
+    """Why the patch's dropped buffers can't be trusted to be at their true place, or None.
+
+    - the timebase assumed drops at the start of a replayed run (`Timebase.has_assumed_drops`:
+      the drops that the copies make up for weren't seen on >= 2 cameras)
+    - the patch has invalid (replayed) intervals but no timebase at all (not a 32-bit counter
+      file): replayed copies are taken as the missing data, the old model
+    """
+    if patch is None:
+        return None
+    tb = patch.timebase
+    if tb is not None and tb.has_assumed_drops:
+        assumed = [
+            (j.sample, j.n_chunks) for j in tb.jumps if j.source == "assumed_at_run"
+        ]
+        return (
+            f"{sum(k for _, k in assumed)} dropped buffer(s) not located on periodic lines "
+            f"(fewer than 2 cameras): assumed at the start of replayed run(s) at recorded "
+            f"sample(s) {[a for a, _ in assumed]}; data recorded between the real drop and "
+            "the run may be displaced"
+        )
+    if tb is None and patch.invalid_intervals:
+        return (
+            f"{len(patch.invalid_intervals)} replayed interval(s) but no timebase (not a "
+            "32-bit counter file): dropped buffers can't be located"
+        )
+    return None
+
+
+def check_drops_located(patch: npc_sync.SyncPatch | None, name: str = "") -> None:
+    """Raise `UnlocatedSyncDropError` if `unlocated_drops_reason` gives a reason."""
+    if (reason := unlocated_drops_reason(patch)) is not None:
+        raise UnlocatedSyncDropError(f"{name}: {reason}" if name else reason)
 
 
 # -------------------------------------------------------------------------- stim matching
