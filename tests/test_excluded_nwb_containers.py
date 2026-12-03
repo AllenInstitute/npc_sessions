@@ -1,0 +1,66 @@
+import types
+
+import pytest
+
+from npc_sessions.sessions import DynamicRoutingSession
+
+
+def _session(value) -> DynamicRoutingSession:
+    # avoid __init__ (network lookups): only the exclusion config is needed
+    session = DynamicRoutingSession.__new__(DynamicRoutingSession)
+    session.id = "000000_2000-01-01"
+    session._excluded_nwb_containers = value
+    return session
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["eye_tracking", "eye_tracking, lp_side_camera", ["eye_tracking", "lp_side_camera"]],
+)
+def test_names_get_default_reason(value) -> None:
+    session = _session(value)
+    assert session.get_nwb_container_exclusion_reason("eye_tracking") == (
+        "excluded in session config"
+    )
+    assert not session.is_excluded_nwb_container("licks")
+
+
+def test_mapping_patterns_and_false() -> None:
+    session = _session({"lp_*": "bad fits", "trials": False, "units": None})
+    assert session.excluded_nwb_containers == {
+        "lp_*": "bad fits",
+        "units": "excluded in session config",
+    }
+    assert session.get_nwb_container_exclusion_reason("lp_front_camera") == "bad fits"
+    assert not session.is_excluded_nwb_container("trials")
+    assert session.is_excluded_nwb_container("units")
+
+
+def test_electrodes_exclude_dependents() -> None:
+    session = _session({"electrodes": "bad CCF"})
+    assert session.get_nwb_container_exclusion_reason("units") == (
+        "electrodes excluded (bad CCF)"
+    )
+    assert session.is_excluded_nwb_container("LFP")
+    assert not session.is_excluded_nwb_container("trials")
+
+
+def test_filter_by_name_and_unmatched_warning(caplog) -> None:
+    session = _session(["frametimes_eye_camera", "typo"])
+    containers = [
+        types.SimpleNamespace(name=n)
+        for n in ("frametimes_eye_camera", "frametimes_side_camera")
+    ]
+    assert [c.name for c in session._without_excluded_nwb_containers(containers)] == [
+        "frametimes_side_camera"
+    ]
+    assert session._unless_excluded("frametimes_eye_camera", lambda: 1 / 0) is None
+    session._warn_unmatched_nwb_container_exclusions()
+    assert "'typo'" in caplog.text
+    assert "'frametimes_eye_camera'" not in caplog.text.split("checked")[0]
+
+
+def test_no_config() -> None:
+    session = _session(None)
+    assert session.excluded_nwb_containers == {}
+    assert not session.is_excluded_nwb_container("units")

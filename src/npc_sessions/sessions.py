@@ -12,7 +12,7 @@ import logging
 import re
 import typing
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, Literal
 
 from npc_sessions._lazy import cached_property, lazy_import
@@ -392,6 +392,115 @@ class DynamicRoutingSession:
             self, "_ignore_stim_errors", False
         )
 
+    # NWB container exclusions ------------------------------------------------- #
+
+    _NWB_CONTAINER_DEPENDENCIES: typing.ClassVar[dict[str, tuple[str, ...]]] = {
+        # containers that can't be written without another container: excluding the key
+        # excludes the values too
+        "electrodes": ("units", "LFP"),  # both link to rows in the electrodes table
+    }
+
+    @property
+    def excluded_nwb_containers(self) -> dict[str, str]:
+        """NWB containers to leave out of the NWB file (and the cache), as `{name: reason}`.
+
+        Set with the session kwarg `excluded_nwb_containers` (e.g. in `session_kwargs` in
+        npc_lims `tracked_sessions.yaml`), as a mapping of name to reason, or a name/list of
+        names. Names are those of the containers in the NWB file (`trials`, `epochs`,
+        `invalid_times`, `electrodes`, `units`, `performance`, intervals tables like
+        `vis_rf_mapping`, `eye_tracking`, `licks`, `running_speed`, `rewards`,
+        `quiescent_interval_violations`, `frametimes_eye_camera`, `dlc_eye_camera`,
+        `facemap_front_camera`, `lp_side_camera`, `manipulator_positions`, `LFP`...) and
+        may be glob patterns (e.g. `lp_*`, `*_side_camera`).
+
+        - unlike `is_video=False` etc., which declare a whole data stream unusable,
+          this removes individual containers and leaves everything else (incl. other
+          containers derived from the same data) as-is
+        - excluded containers aren't computed for the NWB file where possible (video
+          analysis tables are skipped per camera), but top-level ones are still
+          available as attributes for internal use (e.g. `trials` for `performance`)
+        - excluding `electrodes` also excludes `units` and `LFP`, which link to it
+
+        >>> DynamicRoutingSession('668755_2023-08-31', excluded_nwb_containers='eye_tracking').excluded_nwb_containers
+        {'eye_tracking': 'excluded in session config'}
+        >>> s = DynamicRoutingSession('668755_2023-08-31', excluded_nwb_containers={'lp_*': 'bad fits'})
+        >>> s.get_nwb_container_exclusion_reason('lp_side_camera')
+        'bad fits'
+        >>> s.get_nwb_container_exclusion_reason('eye_tracking') is None
+        True
+        """
+        value = getattr(self, "_excluded_nwb_containers", None)
+        if not value:
+            return {}
+        default_reason = "excluded in session config"
+        if isinstance(value, str):
+            value = [v for v in re.split(r"[,\s]+", value) if v]
+        if isinstance(value, Mapping):
+            return {
+                str(k): (str(v) if v not in (None, True, "") else default_reason)
+                for k, v in value.items()
+                if v is not False
+            }
+        return {str(v): default_reason for v in value}
+
+    def get_nwb_container_exclusion_reason(self, name: str) -> str | None:
+        """Reason the named NWB container is excluded (see `excluded_nwb_containers`),
+        or None if it isn't excluded."""
+        import fnmatch
+
+        exclusions = self.excluded_nwb_containers
+        if not exclusions:
+            return None
+        checked: set[str] = self.__dict__.setdefault(
+            "_checked_nwb_container_names", set()
+        )
+        checked.add(name)
+        for pattern, reason in exclusions.items():
+            if fnmatch.fnmatchcase(name, pattern):
+                return reason
+        for parent, dependents in self._NWB_CONTAINER_DEPENDENCIES.items():
+            if name in dependents and (
+                reason := self.get_nwb_container_exclusion_reason(parent)
+            ):
+                return f"{parent} excluded ({reason})"
+        return None
+
+    def is_excluded_nwb_container(self, name: str) -> bool:
+        return self.get_nwb_container_exclusion_reason(name) is not None
+
+    def _without_excluded_nwb_containers(
+        self, containers: Iterable[Any]
+    ) -> tuple[Any, ...]:
+        """Filter out excluded containers by their `name`."""
+        included = []
+        for container in containers:
+            name = getattr(container, "name", None)
+            if isinstance(name, str) and (
+                reason := self.get_nwb_container_exclusion_reason(name)
+            ):
+                logger.info(f"{self.id} {name} excluded from NWB: {reason}")
+                continue
+            included.append(container)
+        return tuple(included)
+
+    def _unless_excluded(self, name: str, getter: typing.Callable[[], Any]) -> Any:
+        """Return `getter()`, or None without calling it if `name` is excluded."""
+        if reason := self.get_nwb_container_exclusion_reason(name):
+            logger.info(f"{self.id} {name} excluded from NWB: {reason}")
+            return None
+        return getter()
+
+    def _warn_unmatched_nwb_container_exclusions(self) -> None:
+        import fnmatch
+
+        checked = self.__dict__.get("_checked_nwb_container_names", set())
+        for pattern in self.excluded_nwb_containers:
+            if not any(fnmatch.fnmatchcase(name, pattern) for name in checked):
+                logger.warning(
+                    f"{self.id} `excluded_nwb_containers` entry {pattern!r} didn't match any NWB container "
+                    f"(checked: {sorted(checked)})"
+                )
+
     @property
     def nwb_from_cache(self) -> pynwb.NWBFile | None:
         if (
@@ -422,11 +531,15 @@ class DynamicRoutingSession:
             stimulus_notes=self.task_version if self.is_task else None,
             subject=self.subject,
             keywords=self.keywords,
-            epochs=self.epochs,
+            epochs=self._unless_excluded("epochs", lambda: self.epochs),
             stimulus_template=None,  # TODO pass tuple of stimulus templates
-            invalid_times=self.invalid_times,
+            invalid_times=self._unless_excluded(
+                "invalid_times", lambda: self.invalid_times
+            ),
             trials=(
-                self.trials if self.is_task else None
+                self._unless_excluded("trials", lambda: self.trials)
+                if self.is_task
+                else None
             ),  # we have one session without trials (670248_2023-08-02)
             intervals=self._intervals,
             acquisition=self._acquisition,
@@ -435,8 +548,16 @@ class DynamicRoutingSession:
             analysis=self._analysis,
             devices=self._devices if self._devices else None,
             electrode_groups=self._electrode_groups if self.is_ephys else None,
-            electrodes=self.electrodes if self.is_ephys else None,
-            units=self.units if self.is_sorted else None,
+            electrodes=(
+                self._unless_excluded("electrodes", lambda: self.electrodes)
+                if self.is_ephys
+                else None
+            ),
+            units=(
+                self._unless_excluded("units", lambda: self.units)
+                if self.is_sorted
+                else None
+            ),
         )
         #! keep the following in-sync with in-memory view at `self.processing`:
         for module_name in ("behavior",) + (("ecephys",) if self.is_ephys else ()):
@@ -446,6 +567,7 @@ class DynamicRoutingSession:
                 description=f"processed {module_name} data",
                 data_interfaces=module,
             )
+        self._warn_unmatched_nwb_container_exclusions()
         return nwb
 
     def write_nwb(
@@ -505,7 +627,9 @@ class DynamicRoutingSession:
             stimulus_notes=self.task_version if self.is_task else None,
             subject=self.subject,
             keywords=self.keywords,
-            invalid_times=self.invalid_times,
+            invalid_times=self._unless_excluded(
+                "invalid_times", lambda: self.invalid_times
+            ),
         )
 
     @property
@@ -561,6 +685,8 @@ class DynamicRoutingSession:
             else:
                 what = "excluded"
             notes = "; ".join([notes, f"{stim} {what}: {validity.reason}"])
+        for name, reason in self.excluded_nwb_containers.items():
+            notes = "; ".join([notes, f"{name} excluded: {reason}"])
         return notes.strip("; ") or None
 
     @property
@@ -876,9 +1002,10 @@ class DynamicRoutingSession:
         #     modules.append(self._raw_ap)
         if self.is_video:
             modules.extend(self._video_frame_times)
-        with contextlib.suppress(AttributeError):
-            modules.append(self._manipulator_positions)
-        return tuple(modules)
+        if not self.is_excluded_nwb_container("manipulator_positions"):
+            with contextlib.suppress(AttributeError):
+                modules.append(self._manipulator_positions)
+        return self._without_excluded_nwb_containers(modules)
 
     @property
     def processing(
@@ -905,14 +1032,19 @@ class DynamicRoutingSession:
         self,
     ) -> tuple[pynwb.core.NWBDataInterface | pynwb.core.DynamicTable, ...]:
         modules: list[pynwb.core.NWBDataInterface | pynwb.core.DynamicTable] = []
-        if self.is_task:
+        excluded = self.is_excluded_nwb_container
+        if self.is_task and not excluded("quiescent_interval_violations"):
             modules.append(self._quiescent_interval_violations)
-        if self._licks is not None:
+        if not excluded("licks") and self._licks is not None:
             modules.append(self._licks)
-        modules.append(self._running_speed)
-        modules.append(self._reward_frame_times)
+        if not excluded("running_speed"):
+            modules.append(self._running_speed)
+        if not excluded("rewards"):
+            modules.append(self._reward_frame_times)
         if self.is_video:
-            if self.info and self.info.is_dlc_eye:
+            if excluded("eye_tracking"):
+                pass
+            elif self.info and self.info.is_dlc_eye:
                 if "eye" in self.mvr.video_paths:
                     modules.append(self._eye_tracking)
                 else:
@@ -924,16 +1056,20 @@ class DynamicRoutingSession:
             modules.extend(self._facemap)
             modules.extend(self._lp)
 
-        return tuple(modules)
+        return self._without_excluded_nwb_containers(modules)
 
     @cached_property
     def _ecephys(
         self,
     ) -> tuple[pynwb.core.NWBDataInterface | pynwb.core.DynamicTable, ...]:
         modules: list[pynwb.core.NWBDataInterface | pynwb.core.DynamicTable] = []
-        if self.is_ephys and self._subsampled_LFP is not None:
+        if (
+            self.is_ephys
+            and not self.is_excluded_nwb_container("LFP")
+            and self._subsampled_LFP is not None
+        ):
             modules.append(self._subsampled_LFP)
-        return tuple(modules)
+        return self._without_excluded_nwb_containers(modules)
 
     @property
     def analysis(
@@ -959,7 +1095,7 @@ class DynamicRoutingSession:
         # if self.is_sorted:
         #     modules.append(self.all_spike_histograms)
         # modules.append(self.drift_maps) # TODO no longer in sorted output: generate from scratch
-        return tuple(modules)
+        return self._without_excluded_nwb_containers(modules)
 
     # intervals ----------------------------------------------------------------- #
 
@@ -1291,12 +1427,18 @@ class DynamicRoutingSession:
             self._all_trials.items(),
             key=lambda kv: npc_session.DatetimeRecord(kv[0]).dt,
         ):
-            if self.task_stim_name in k and self.is_task:
+            if (
+                self.task_stim_name in k
+                and self.is_task
+                and not self.is_excluded_nwb_container("performance")
+            ):
                 # intervals.append(self.trials)
                 intervals.append(self.performance)
             intervals_table_name = utils.get_taskcontrol_intervals_table_name(
                 v.__class__.__name__
             )
+            if self.is_excluded_nwb_container(intervals_table_name):
+                continue
             if not any(
                 existing := [i for i in intervals if i.name == intervals_table_name]
             ):
@@ -4077,6 +4219,8 @@ class DynamicRoutingSession:
                 continue
 
             nwb_camera_name = self.mvr_to_nwb_camera_name[camera_name]
+            if self.is_excluded_nwb_container(f"lp_{nwb_camera_name}"):
+                continue
             if camera_name not in utils.LP_MAPPING:
                 logger.info(
                     f"{self.id} camera {camera_name!r} not in LP_MAPPING, skipping LP"
@@ -4184,6 +4328,8 @@ class DynamicRoutingSession:
             if camera_name == "eye":
                 continue
             nwb_camera_name = self.mvr_to_nwb_camera_name[camera_name]
+            if self.is_excluded_nwb_container(f"facemap_{nwb_camera_name}"):
+                continue
             try:
                 timestamps = utils.get_timestamps_from_dynamic_table(
                     next(
@@ -4235,6 +4381,8 @@ class DynamicRoutingSession:
             if camera_name != "eye":
                 continue
             nwb_camera_name = self.mvr_to_nwb_camera_name[camera_name]
+            if self.is_excluded_nwb_container(f"dlc_{nwb_camera_name}"):
+                continue
             try:
                 df = utils.get_dlc_session_model_dataframe_from_h5(
                     self.id,
