@@ -4152,16 +4152,18 @@ class DynamicRoutingSession:
 
         If sync isn't available, we only have start frames of licks, so we can't
         filter by duration very accurately.
+
+        Licks on sync don't depend on the task: they're kept without task data
+        (`is_task` False), except those reconstructed from the task's lickFrames in
+        replayed sync intervals. Without sync, licks come from the task file.
         """
-        if not self.is_task:
-            return None
+        licks_on_sync: bool = False
         if self.is_sync:
             max_contact = (
                 0.5  # must factor-in lick_sensor staying high after end of contact
             )
             # https://www.nature.com/articles/s41586-021-03561-9/figures/1
 
-            licks_on_sync: bool = False
             try:
                 rising = self.sync_data.get_rising_edges("lick_sensor", units="seconds")
                 falling = self.sync_data.get_falling_edges(
@@ -4214,6 +4216,8 @@ class DynamicRoutingSession:
                 #     ):
                 #         is_likely_lick[i] = False
         has_precise_timing = self.is_sync and licks_on_sync
+        if not has_precise_timing and not self.is_task:
+            return None  # licks would come from the task file
         column_descriptions = {
             "timestamps": "time of lick sensor event onset, in seconds relative to session start time",
         }
@@ -4238,7 +4242,12 @@ class DynamicRoutingSession:
                     timing_source=np.where(is_interpolated_onset, "stim_frame", "sync"),
                 )
             )
-            if self.sync_data.get_unknown_intervals("lick_sensor"):
+            if self.sync_data.get_unknown_intervals("lick_sensor") and not self.is_task:
+                logger.warning(
+                    f"{self.id}: licks in replayed sync intervals not reconstructed: no task data "
+                    f"({self.task_exclusion_reason or 'no task'})"
+                )
+            elif self.sync_data.get_unknown_intervals("lick_sensor"):
                 from npc_sessions import timing
 
                 reconstructed = timing.get_reconstructed_lick_times(
