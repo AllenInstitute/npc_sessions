@@ -2583,7 +2583,7 @@ requires-dist = [
     { name = "npc-mvr", specifier = ">=0.1.21" },
     { name = "npc-samstim", specifier = ">=0.1.19" },
     { name = "npc-session", specifier = ">=0.1.41" },
-    { name = "npc-stim", specifier = ">=0.1.31" },
+    { name = "npc-stim", specifier = ">=0.1.39" },
     { name = "npc-sync", specifier = ">=0.3.11" },
     { name = "numba", specifier = ">=0.57.1" },
     { name = "numcodecs", specifier = "<=0.16" },
@@ -2631,7 +2631,7 @@ wheels = [
 
 [[package]]
 name = "npc-stim"
-version = "0.1.31"
+version = "0.1.39"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "npc-io" },
@@ -2639,9 +2639,9 @@ dependencies = [
     { name = "npc-sync" },
     { name = "scipy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/10/cf/ae89dc8cd4bf3c17b7932a9f4b2402d2dd12916757ba023082583f1b9cd8/npc_stim-0.1.31.tar.gz", hash = "sha256:1bec13293aabc03bb25cdc08c4d078957e6e50e742f4ac9becb845d885d3968f", size = 57954, upload-time = "2026-11-26T07:38:26.564Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/e1/3f7f763d3168580423e6aa8fd6db8e9b5b91f12c8ea76f473dbf3dc42ad3/npc_stim-0.1.39.tar.gz", hash = "sha256:c5abe04a49ee91d1c5fd27eb7f06683a70a09cfdb38f48ad572964a3d548854f", size = 65824, upload-time = "2026-12-02T02:55:13.266Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/16/47105579bfab81b5e28d20309221675084592a6b8c9d66165bb59d9c22c6/npc_stim-0.1.31-py3-none-any.whl", hash = "sha256:fc038d3282a67bc9d71652545a3324765acbb142e0f85f95432ffef43abf2dba", size = 44299, upload-time = "2026-11-26T07:38:25.632Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/79/fa41ae3ebcab828fa70b3fc1d729c6a531c781cec07e8eac4723a1a7244a/npc_stim-0.1.39-py3-none-any.whl", hash = "sha256:08387ab9613c801c96e936fd1b874544b4684070c9ccd3325b503b121477e98d", size = 50088, upload-time = "2026-12-02T02:55:12.48Z" },
 ]
 
 [[package]]

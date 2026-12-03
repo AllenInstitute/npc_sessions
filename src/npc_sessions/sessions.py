@@ -381,17 +381,6 @@ class DynamicRoutingSession:
             if getattr((fn := getattr(plots, attr)), "__call__", None) is not None:
                 setattr(cls, attr, fn)
 
-    @property
-    def ignore_stim_errors(self) -> bool:
-        """If True, just compile as much as possible from available stim files,
-        ignoring non-critical errors.
-
-        No longer affects stims without usable frame times: they are always left out (see
-        `stim_frame_times`)."""
-        return getattr(self, "_suppress_errors", False) or getattr(
-            self, "_ignore_stim_errors", False
-        )
-
     # NWB container exclusions ------------------------------------------------- #
 
     _NWB_CONTAINER_DEPENDENCIES: typing.ClassVar[dict[str, tuple[str, ...]]] = {
