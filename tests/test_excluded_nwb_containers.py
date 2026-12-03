@@ -65,3 +65,35 @@ def test_no_config() -> None:
     session = _session(None)
     assert session.excluded_nwb_containers == {}
     assert not session.is_excluded_nwb_container("units")
+
+
+@pytest.mark.parametrize(
+    ("name", "parent"),
+    [
+        ("performance", "trials"),
+        ("quiescent_interval_violations", "trials"),
+        ("units", "electrodes"),
+        ("LFP", "electrodes"),
+        ("eye_tracking", "frametimes_eye_camera"),
+        ("lp_side_camera", "frametimes_side_camera"),
+        ("facemap_front_camera", "frametimes_front_camera"),
+        ("dlc_eye_camera", "frametimes_eye_camera"),
+    ],
+)
+def test_dependents_excluded_with_parent(name, parent) -> None:
+    session = _session({parent: "bad"})
+    assert session.get_nwb_container_exclusion_reason(name) == f"{parent} excluded (bad)"
+    assert not session.is_excluded_nwb_container("licks")
+
+
+def test_invalid_times_cannot_be_excluded() -> None:
+    for value in ("invalid_times", "invalid_*", "*"):
+        with pytest.raises(ValueError, match="invalid_times"):
+            _ = _session(value).excluded_nwb_containers
+
+
+def test_dependent_of_excluded_parent_passes_validation() -> None:
+    # `performance` isn't built when `trials` is excluded, so it's never checked
+    session = _session(["trials", "performance"])
+    session.get_nwb_container_exclusion_reason("trials")
+    session._validate_nwb_container_exclusions()

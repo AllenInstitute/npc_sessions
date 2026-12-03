@@ -74,17 +74,23 @@ Session kwargs (passed to `DynamicRoutingSession(...)`/`get_sessions(...)`, or s
 `session_kwargs` in npc_lims `tracked_sessions.yaml`) disable data streams, e.g. `is_video: false`
 (no video or video-derived data), `probe_letters_to_skip: DE`.
 
-To leave out individual NWB containers but keep the rest of their data stream, use
-`excluded_nwb_containers` with container names (glob patterns allowed) mapped to a reason - the
-reason is added to the NWB `notes`, and the containers are also left out of the cache:
+To declare individual NWB containers unusable (e.g. after reviewing QC plots) while keeping the
+rest of their data stream, use `excluded_nwb_containers` with container names (glob patterns
+allowed) mapped to a reason:
 ```yaml
     session_kwargs:
         excluded_nwb_containers:
             eye_tracking: pupil occluded for most of session
             lp_*: tracking failed
 ```
-(a list of names is also accepted; quote patterns starting with `*` in YAML). Excluding `electrodes` also excludes `units` and `LFP`.
-Entries that match none of the session's containers (typos, or containers it doesn't have) make NWB generation fail.
+(a list of names is also accepted; quote patterns starting with `*` in YAML). The effect is the
+same as the data being unusable: the containers are left out of the NWB file and the cache,
+along with everything built on them (e.g. `trials` -> as `is_task=False`: no `performance`, no
+task/behavior keywords; `electrodes` -> no `units`/`LFP`; `frametimes_<camera>` -> no video
+analysis tables for that camera), and the reason is added to `notes`. See
+`DynamicRoutingSession.excluded_nwb_containers`. `invalid_times` can't be excluded. Entries that
+match none of the session's containers (typos, or containers it doesn't have) make NWB
+generation fail.
 
 ## to develop with conda
 To install with the intention of contributing to this package:
