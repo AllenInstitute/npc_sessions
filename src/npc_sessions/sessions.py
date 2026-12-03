@@ -420,6 +420,8 @@ class DynamicRoutingSession:
           analysis tables are skipped per camera), but top-level ones are still
           available as attributes for internal use (e.g. `trials` for `performance`)
         - excluding `electrodes` also excludes `units` and `LFP`, which link to it
+        - building `nwb` raises ValueError if an entry matches none of the session's
+          containers (typos, or containers the session doesn't have)
 
         >>> DynamicRoutingSession('668755_2023-08-31', excluded_nwb_containers='eye_tracking').excluded_nwb_containers
         {'eye_tracking': 'excluded in session config'}
@@ -490,16 +492,47 @@ class DynamicRoutingSession:
             return None
         return getter()
 
-    def _warn_unmatched_nwb_container_exclusions(self) -> None:
+    def validate_nwb_container_exclusions(self) -> None:
+        """Raise ValueError if an `excluded_nwb_containers` entry matches none of the
+        session's NWB containers (a typo, or a container the session doesn't have).
+
+        Computes the NWB containers (as needed for the NWB file anyway) without
+        assembling an NWBFile: called when building `nwb`, and by the cache writer."""
+        if not self.excluded_nwb_containers:
+            return
+        for name in (
+            ("epochs", "invalid_times")
+            + (("trials",) if self.is_task else ())
+            + (("electrodes",) if self.is_ephys else ())
+            + (("units",) if self.is_sorted else ())
+        ):
+            self.get_nwb_container_exclusion_reason(name)
+        _ = (
+            self._acquisition,
+            self._behavior,
+            self._ecephys,
+            self._intervals,
+            self._analysis,
+        )
+        self._validate_nwb_container_exclusions()
+
+    def _validate_nwb_container_exclusions(self) -> None:
+        """Raise if an `excluded_nwb_containers` entry didn't match any container
+        considered while building the NWB file (e.g. a typo, or a container the session
+        doesn't have) - so config mistakes aren't silently ignored."""
         import fnmatch
 
         checked = self.__dict__.get("_checked_nwb_container_names", set())
-        for pattern in self.excluded_nwb_containers:
-            if not any(fnmatch.fnmatchcase(name, pattern) for name in checked):
-                logger.warning(
-                    f"{self.id} `excluded_nwb_containers` entry {pattern!r} didn't match any NWB container "
-                    f"(checked: {sorted(checked)})"
-                )
+        unmatched = [
+            pattern
+            for pattern in self.excluded_nwb_containers
+            if not any(fnmatch.fnmatchcase(name, pattern) for name in checked)
+        ]
+        if unmatched:
+            raise ValueError(
+                f"{self.id} `excluded_nwb_containers` entries {unmatched} didn't match any NWB "
+                f"container for this session (available: {sorted(checked)}). Fix the session config."
+            )
 
     @property
     def nwb_from_cache(self) -> pynwb.NWBFile | None:
@@ -567,7 +600,7 @@ class DynamicRoutingSession:
                 description=f"processed {module_name} data",
                 data_interfaces=module,
             )
-        self._warn_unmatched_nwb_container_exclusions()
+        self._validate_nwb_container_exclusions()
         return nwb
 
     def write_nwb(

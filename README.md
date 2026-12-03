@@ -84,6 +84,7 @@ reason is added to the NWB `notes`, and the containers are also left out of the 
             lp_*: tracking failed
 ```
 (a list of names is also accepted; quote patterns starting with `*` in YAML). Excluding `electrodes` also excludes `units` and `LFP`.
+Entries that match none of the session's containers (typos, or containers it doesn't have) make NWB generation fail.
 
 ## to develop with conda
 To install with the intention of contributing to this package:

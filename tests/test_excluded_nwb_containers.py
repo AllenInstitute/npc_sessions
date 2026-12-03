@@ -45,7 +45,7 @@ def test_electrodes_exclude_dependents() -> None:
     assert not session.is_excluded_nwb_container("trials")
 
 
-def test_filter_by_name_and_unmatched_warning(caplog) -> None:
+def test_filter_by_name_and_unmatched_raises() -> None:
     session = _session(["frametimes_eye_camera", "typo"])
     containers = [
         types.SimpleNamespace(name=n)
@@ -55,9 +55,10 @@ def test_filter_by_name_and_unmatched_warning(caplog) -> None:
         "frametimes_side_camera"
     ]
     assert session._unless_excluded("frametimes_eye_camera", lambda: 1 / 0) is None
-    session._warn_unmatched_nwb_container_exclusions()
-    assert "'typo'" in caplog.text
-    assert "'frametimes_eye_camera'" not in caplog.text.split("checked")[0]
+    with pytest.raises(ValueError, match=r"\['typo'\]"):
+        session._validate_nwb_container_exclusions()
+    session._excluded_nwb_containers = ["frametimes_*"]
+    session._validate_nwb_container_exclusions()  # matched: no error
 
 
 def test_no_config() -> None:
