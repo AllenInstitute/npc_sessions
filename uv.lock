@@ -2462,7 +2462,7 @@ wheels = [
 
 [[package]]
 name = "npc-mvr"
-version = "0.1.21"
+version = "0.1.22"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "npc-io" },
@@ -2470,9 +2470,9 @@ dependencies = [
     { name = "opencv-python-headless" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ef/18/1a0f5d99443a4f439fa4feeffc603660ca4eb6c0ab5f6b4ab04bdb1b80f9/npc_mvr-0.1.21.tar.gz", hash = "sha256:ae23f2b838740f18c151f51d908fba8a92db256dd35bfe7cae74aa5719423c1c", size = 24385, upload-time = "2026-11-25T23:48:36.853Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a9/70/09305c10b483e31bc8ff69c4094f920d2ff2fcb2ea052c3316ad1c2ad031/npc_mvr-0.1.22.tar.gz", hash = "sha256:c24391fbc5899c843e153e6631a0b3972181e293e0d5e03167ad6b1b8f9c17ff", size = 29178, upload-time = "2026-12-03T06:25:37.783Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/e1/c39c53d30ea45a7240e81144829a0b10cf2b764bec1bd5dcfcbd657abb36/npc_mvr-0.1.21-py3-none-any.whl", hash = "sha256:7119afcf1ce35ed9064608a1c83e25c624d3375e97e30cff02a0ede861443b97", size = 21336, upload-time = "2026-11-25T23:48:36.048Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/a5/0aecb6895e145ab0b96a5b6aebfae649cc192af5265db979320a828166d1/npc_mvr-0.1.22-py3-none-any.whl", hash = "sha256:7b3bbbb07f075bc8761f6a033741e915b9c655574e98e6002fae9ac717450d62", size = 25240, upload-time = "2026-12-03T06:25:36.655Z" },
 ]
 
 [[package]]
@@ -2580,7 +2580,7 @@ requires-dist = [
     { name = "npc-ephys", extras = ["nwb"], specifier = ">=0.1.54" },
     { name = "npc-io", specifier = ">=0.1.34" },
     { name = "npc-lims", specifier = ">=0.1.206" },
-    { name = "npc-mvr", specifier = ">=0.1.21" },
+    { name = "npc-mvr", specifier = ">=0.1.22" },
     { name = "npc-samstim", specifier = ">=0.1.19" },
     { name = "npc-session", specifier = ">=0.1.41" },
     { name = "npc-stim", specifier = ">=0.1.39" },
