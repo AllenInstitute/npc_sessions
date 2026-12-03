@@ -75,6 +75,7 @@ else:
 import npc_sessions.trials as TaskControl
 import npc_sessions.trials.sam as sam_utils
 import npc_sessions.utils as utils
+import npc_sessions.video_validation as video_validation
 
 if typing.TYPE_CHECKING:
     from npc_sessions import qc
@@ -709,6 +710,19 @@ class DynamicRoutingSession:
             notes = "; ".join([notes, f"{stim} {what}: {validity.reason}"])
         for name, reason in self.excluded_nwb_containers.items():
             notes = "; ".join([notes, f"{name} excluded: {reason}"])
+        try:
+            excluded_cameras = (
+                dict(self.mvr.excluded_cameras) if self.is_video else {}
+            )
+        except Exception as exc:
+            logger.warning(
+                f"{self.id} could not check excluded cameras for notes: {exc!r}"
+            )
+            excluded_cameras = {}
+        for camera_name, reason in excluded_cameras.items():
+            notes = "; ".join(
+                [notes, f"{camera_name} camera video data excluded: {reason}"]
+            )
         return notes.strip("; ") or None
 
     @property
@@ -3501,12 +3515,65 @@ class DynamicRoutingSession:
             session_dir = upath.UPath(
                 f"s3://aind-scratch-data/dynamic-routing/behaviorvideos/{self.id.subject}"
             )
-        return npc_mvr.MVRDataset(
+        mvr = npc_mvr.MVRDataset(
             session_dir,
             sync_path=sync,
             video_name_filter=self.id.date.replace("-", ""),
             task_data_or_path=task_data,
         )
+        if sync is not None:
+            # exclude cameras whose frame times disagree with the camera's own record of
+            # the lick sensor (must happen before `video_paths`/`frame_times` are cached)
+            excluded = mvr.excluded_cameras
+            for camera_name, check in self._camera_input_checks(mvr).items():
+                if check.status == "fail" and camera_name not in excluded:
+                    reason = f"frame times disagree with CameraInput lick record: {check.reason}"
+                    logger.warning(
+                        f"{self.id} excluding {camera_name} camera: {reason}"
+                    )
+                    excluded[camera_name] = reason
+        return mvr
+
+    def _camera_input_checks(
+        self, mvr: npc_mvr.MVRDataset | None = None
+    ) -> dict[str, video_validation.CameraInputCheck]:
+        """Per camera: frame times vs the lick sensor as latched by the camera itself
+        (MVR `CameraInput`, behavior camera from 2024). Cameras without a CameraInput
+        record are 'untestable'. See `npc_sessions.video_validation`."""
+        if mvr is None:
+            mvr = self.mvr
+        if not self.is_sync:
+            return {}
+        try:
+            lick_onsets = self.sync_data.get_rising_edges(
+                "lick_sensor", units="seconds"
+            )
+        except (IndexError, KeyError, ValueError):
+            lick_onsets = np.array([])
+        checks: dict[str, video_validation.CameraInputCheck] = {}
+        for camera_name in mvr.all_video_paths:
+            try:
+                info = mvr.info_data[camera_name]
+                frame_times = mvr.camera_frame_times[
+                    camera_name
+                ].corrected_frame_times()
+            except (KeyError, AssertionError) as exc:
+                checks[camera_name] = video_validation.CameraInputCheck(
+                    "untestable", f"no frame times or info json: {exc!r}"
+                )
+                continue
+            checks[camera_name] = (
+                video_validation.check_frame_times_with_camera_input(
+                    frame_times, info, lick_onsets
+                )
+            )
+        return checks
+
+    @cached_property
+    def camera_input_checks(self) -> dict[str, video_validation.CameraInputCheck]:
+        """Results of validating each camera's frame times against its CameraInput lick
+        record (failing cameras are in `mvr.excluded_cameras`)."""
+        return self._camera_input_checks()
 
     @property
     def video_paths(self) -> tuple[upath.UPath, ...]:
