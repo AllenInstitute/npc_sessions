@@ -254,6 +254,12 @@ class FakeSync:
     invalid_intervals: tuple = ()
     patch = None
 
+    def get_rising_edges(self, line: Any, units: str = "seconds") -> np.ndarray:
+        return np.array([])  # no lick (or other) edges on the fake sync
+
+    def get_falling_edges(self, line: Any, units: str = "seconds") -> np.ndarray:
+        return np.array([])
+
 
 class FakeSession(npc_sessions.DynamicRoutingSession):
     """A sync session without ephys or video, from local stim files and given display times"""
