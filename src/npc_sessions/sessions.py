@@ -478,8 +478,8 @@ class DynamicRoutingSession:
             if fnmatch.fnmatchcase(name, pattern):
                 return reason
         for parent in self._get_nwb_container_parents(name):
-            if reason := self.get_nwb_container_exclusion_reason(parent):
-                return reason if reason.startswith(f"{parent} excluded") else f"{parent} excluded ({reason})"
+            if parent_reason := self.get_nwb_container_exclusion_reason(parent):
+                return parent_reason if parent_reason.startswith(f"{parent} excluded") else f"{parent} excluded ({parent_reason})"
         return None
 
     def is_excluded_nwb_container(self, name: str) -> bool:
@@ -2246,7 +2246,7 @@ class DynamicRoutingSession:
         # drop the sorting pipeline's `default_qc` (from npc_ephys): superseded by `is_qc_pass`
         units = units.drop(columns="default_qc", errors="ignore").assign(
             is_qc_pass=lambda df: (
-                df["activity_drift"] < utils.units.ACTIVITY_DRIFT_THRESHOLD
+                df["activity_drift"] < utils.ACTIVITY_DRIFT_THRESHOLD
             )
             & (df["isi_violations_ratio"] <= 0.5)
             & (df["amplitude_cutoff"] <= 0.1)
@@ -3602,7 +3602,7 @@ class DynamicRoutingSession:
                     logger.warning(
                         f"{self.id} excluding {camera_name} camera: {reason}"
                     )
-                    excluded[camera_name] = reason
+                    excluded[camera_name] = reason  # type: ignore[index]
         return mvr
 
     def _camera_input_checks(

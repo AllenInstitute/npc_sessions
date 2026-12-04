@@ -133,7 +133,7 @@ def check_frame_times_with_camera_input(
     - `info`: the camera's MVR `RecordingReport`
     - `sync_lick_onsets`: rising edges of the `lick_sensor` sync line (s)
     """
-    info = info.get("RecordingReport", info)  # type: ignore[assignment]
+    info = info.get("RecordingReport", info)
     ids = get_camera_input_onset_frame_ids(info)
     sync = np.sort(np.asarray(sync_lick_onsets, dtype=float))
     if ids is None:
