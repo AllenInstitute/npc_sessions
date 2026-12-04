@@ -34,7 +34,7 @@ else:
 
 logger = logging.getLogger(__name__)
 
-ACTIVITY_DRIFT_THRESHOLD = 0.1
+ACTIVITY_DRIFT_THRESHOLD = 0.2
 
 
 def insert_is_observed(
@@ -322,9 +322,6 @@ def add_activity_drift_metric(
             .clip(0, 1)
             .alias(col_name),
             # very few units have slightly negative scores, so we clip them to 0
-        )
-        .with_columns(
-            pl.col(col_name).lt(ACTIVITY_DRIFT_THRESHOLD).alias("is_not_drift")
         )
         .unique("unit_id")
     )

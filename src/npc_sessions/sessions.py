@@ -2225,7 +2225,6 @@ class DynamicRoutingSession:
             )
         else:
             units["activity_drift"] = np.nan
-            units["is_not_drift"] = False
 
         # add offset in case this is a surface recording
         units["peak_channel"] = units["peak_channel"].map(
@@ -2244,9 +2243,9 @@ class DynamicRoutingSession:
             utils.get_amplitude_cutoff
         )
 
-        # customize default_qc:
-        units = units.assign(
-            default_qc=lambda df: (
+        # drop the sorting pipeline's `default_qc` (from npc_ephys): superseded by `is_qc_pass`
+        units = units.drop(columns="default_qc", errors="ignore").assign(
+            is_qc_pass=lambda df: (
                 df["activity_drift"] < utils.units.ACTIVITY_DRIFT_THRESHOLD
             )
             & (df["isi_violations_ratio"] <= 0.5)
@@ -2254,8 +2253,6 @@ class DynamicRoutingSession:
             & (df["presence_ratio"] >= 0.7)
             & (df["decoder_label"] != "noise")
         )
-        # make a copy of default_qc with a more-intuitive name, keeping default_qc for legacy compat:
-        units["is_qc_pass"] = units["default_qc"]
 
         return units
 
@@ -2318,13 +2315,16 @@ class DynamicRoutingSession:
                 "and within each group `scipy.stats.anderson_ksamp(midrank=True)` tests whether counts in each block are drawn from the same distribution "
                 "(sessions without context blocks are split into 3 consecutive chunks of trials); "
                 "the value is the maximum standardized test statistic across groups, divided by 100 and clipped to [0, 1], with 0 being the lowest activity drift; "
-                "it is approximately linear in the test's asymptotic -log10(p-value) (-log10(p) ~= 45.5 * activity_drift + 0.3), so 0.1 corresponds to p ~= 1e-5 per group, "
+                "it is approximately linear in the test's asymptotic -log10(p-value) (-log10(p) ~= 45.5 * activity_drift + 0.3), so 0.2 corresponds to p ~= 4e-10 per group, "
                 "but trials are not independent, so this should be treated as a strength-of-evidence scale rather than a calibrated false-positive rate; "
                 f"it is recommended to filter for units with a value below {utils.ACTIVITY_DRIFT_THRESHOLD} for analyses that depend on stationary activity across the behavior task; "
-                "against manual drift ratings of unit rasters (4791 units, 149 sessions), a threshold of 0.1 passes 63% of units rated as not drifting and 1.8% of units rated as drifting; "
+                "against manual drift ratings of unit rasters (4791 units, 149 sessions), a threshold of 0.2 passes 95% of units rated as not drifting and 21% of units rated as drifting; "
                 "nan values indicate either that the unit had too few spikes to calculate the metric, or that the session had no behavior task trials"
             ),
-            "is_not_drift": f"whether the unit has low activity drift (`activity_drift < {utils.ACTIVITY_DRIFT_THRESHOLD}`); false wherever `activity_drift` is nan",
+            "is_qc_pass": (
+                f"whether the unit passes default QC: `activity_drift < {utils.ACTIVITY_DRIFT_THRESHOLD}` (false wherever `activity_drift` is nan), "
+                "`isi_violations_ratio <= 0.5`, `amplitude_cutoff <= 0.1`, `presence_ratio >= 0.7` and `decoder_label != 'noise'`"
+            ),
             "peak_electrode": "index in `electrodes` table of channel with largest amplitude waveform",
             "peak_waveform_index": "index in `waveform_mean` and `waveform_sd` arrays for channel with largest amplitude waveform",
             "electrodes": "indices in `electrodes` table of channels on the probe that the unit was recorded on",
@@ -4312,7 +4312,7 @@ class DynamicRoutingSession:
         probe = npc_session.ProbeRecord(electrode_group_name)
         units: pd.DataFrame = (
             self.units[:]
-            .query("default_qc")
+            .query("is_qc_pass")
             .query("electrode_group_name == @electrode_group_name")
         )
         units_description = "all good units"
