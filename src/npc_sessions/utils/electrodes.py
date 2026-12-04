@@ -84,6 +84,76 @@ def strip_layer_from_area(areastr: str) -> str:
     return areastr
 
 
+def is_white_matter(structure: str) -> bool:
+    """White matter, fiber tracts and other non-grey-matter labels in the CCF
+    have lowercase acronyms (e.g. 'ccb', 'root', 'chpl', 'fiber tracts'). Matches
+    the channels reassigned for TissueCyte annotations by
+    Tissuecyte_Annotation/Software/merge_white_matter_channels.py. 'out of brain'
+    and 'unannotated' are not white matter. Ventricles (e.g. 'VL') are uppercase
+    and are not reassigned, as for TissueCyte.
+
+    >>> labels = ('ccb', 'root', 'fiber tracts', 'VL', 'CA1', 'out of brain')
+    >>> [is_white_matter(s) for s in labels]
+    [True, True, True, False, False, False]
+    """
+    if not isinstance(structure, str) or not structure:
+        return False
+    if structure in ("out of brain", "unannotated"):
+        return False
+    return structure[0].islower()
+
+
+def reassign_white_matter(electrodes: pd.DataFrame) -> pd.DataFrame:
+    """Reassign `location` and `structure` of white-matter channels to those of
+    the nearest (CCF euclidean distance) non-white-matter, in-brain channel on
+    the same probe. The original `structure` is kept in `raw_structure`.
+
+    Equivalent to the TissueCyte post-processing, without alignment anchors:
+    the nearest grey matter anywhere along the probe is used. Probes with no
+    grey-matter channels are left unchanged.
+
+    >>> df = pd.DataFrame({
+    ...     'group_name': ['probeA'] * 5,
+    ...     'channel': [0, 1, 2, 3, 4],
+    ...     'location': ['CA1', 'alv', 'alv', 'VISp6a', 'out of brain'],
+    ...     'structure': ['CA1', 'alv', 'alv', 'VISp', 'out of brain'],
+    ...     'x': [0.0, 10, 30, 40, float('nan')], 'y': [0.0] * 5, 'z': [0.0] * 5,
+    ... })
+    >>> out = reassign_white_matter(df)
+    >>> out['structure'].tolist()
+    ['CA1', 'CA1', 'VISp', 'VISp', 'out of brain']
+    >>> out['location'].tolist()
+    ['CA1', 'CA1', 'VISp6a', 'VISp6a', 'out of brain']
+    >>> out['raw_structure'].tolist()
+    ['CA1', 'alv', 'alv', 'VISp', 'out of brain']
+    """
+    df = electrodes.copy()
+    df["raw_structure"] = df["structure"]
+    coords = ["x", "y", "z"]
+    for _, probe in df.groupby("group_name"):
+        has_coords = probe[coords].notna().all(axis=1).to_numpy()
+        is_wm_label = probe["structure"].map(is_white_matter).to_numpy(dtype=bool)
+        is_grey = (
+            ~is_wm_label
+            & ~probe["structure"].isin(["out of brain", "unannotated"]).to_numpy()
+            & has_coords
+        )
+        is_wm = is_wm_label & has_coords
+        if not is_wm.any() or not is_grey.any():
+            continue
+        grey = probe[is_grey]
+        wm = probe[is_wm]
+        distance = np.linalg.norm(
+            wm[coords].to_numpy(dtype=float)[:, None, :]
+            - grey[coords].to_numpy(dtype=float)[None, :, :],
+            axis=-1,
+        )
+        nearest = grey.iloc[distance.argmin(axis=1)]
+        df.loc[wm.index, "location"] = nearest["location"].to_numpy()
+        df.loc[wm.index, "structure"] = nearest["structure"].to_numpy()
+    return df
+
+
 def get_tissuecyte_electrodes_table(
     session: str | npc_session.SessionRecord,
 ) -> pd.DataFrame:
@@ -166,7 +236,10 @@ def get_ibl_electrodes_table(
 
     >>> df = get_ibl_electrodes_table('795555_2025-08-26') # docdb session
     >>> list(df.columns)
-    ['group_name', 'channel', 'location', 'structure', 'x', 'y', 'z']
+    ['group_name', 'channel', 'location', 'structure', 'x', 'y', 'z', 'raw_structure']
+
+    White-matter channels are reassigned to the nearest grey-matter area (see
+    `reassign_white_matter`), as for TissueCyte annotations.
     """
     # try 2 sources
     annotation_df: pl.DataFrame | None = None
@@ -189,7 +262,7 @@ def get_ibl_electrodes_table(
         raise NoElectrodeDataError(
             f"No IBL electrode annotation files found for session {session} in docdb"
         ) from None
-    return (
+    df = (
         annotation_df.join(
             pl.DataFrame(get_structure_tree_df()[["acronym", "name", "id"]]),
             left_on="brain_region_id",
@@ -230,6 +303,7 @@ def get_ibl_electrodes_table(
         )
         .select("group_name", "channel", "location", "structure", "x", "y", "z")
     ).to_pandas()
+    return reassign_white_matter(df)
 
 
 if __name__ == "__main__":
