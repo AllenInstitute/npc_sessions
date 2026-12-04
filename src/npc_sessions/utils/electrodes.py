@@ -189,38 +189,6 @@ def reassign_white_matter(
     return df
 
 
-def get_ibl_anchor_depths(
-    annotations: Mapping[str, Mapping[str, typing.Any]],
-) -> dict[str, list[float]]:
-    """Alignment anchors (reference lines) from the IBL ephys alignment GUI, as
-    microns from the probe tip (same space as channel `axial` depths), keyed by
-    group_name (e.g. 'probeA').
-
-    Uses the most recent entry in each probe's `previous_alignments`
-    (`{datetime: [feature, track]}`, in meters); `feature` holds the anchor
-    positions in channel-depth space. Points beyond the probe (the GUI's
-    padding at the ends, e.g. -6000 / 6000 um, and offsets below the tip) are
-    kept here and filtered against channel depths in `reassign_white_matter`.
-
-    >>> get_ibl_anchor_depths({'ProbeA_0': {'previous_alignments': {
-    ...     '2025-01-01T00:00:00': [[-0.006, 0.003], [-0.006, 0.0025]],
-    ...     '2025-02-01T00:00:00': [
-    ...         [-0.006, -0.0002, 0.0031, 0.006], [-0.006, 0, 0.0025, 0.005]
-    ...     ],
-    ... }}})
-    {'probeA': [-6000.0, -200.0, 3100.0, 6000.0]}
-    """
-    anchors: dict[str, list[float]] = {}
-    for device_name, annotation in annotations.items():
-        previous = annotation.get("previous_alignments") or {}
-        if not previous:
-            continue
-        feature, _track = previous[max(previous)]
-        group_name = device_name.replace("Probe", "probe").split("_")[0]
-        anchors.setdefault(group_name, []).extend(round(f * 1e6, 3) for f in feature)
-    return anchors
-
-
 def get_tissuecyte_electrodes_table(
     session: str | npc_session.SessionRecord,
 ) -> pd.DataFrame:
@@ -327,9 +295,14 @@ def get_ibl_electrodes_table(
             ),
             infer_schema_length=None,  # keys can differ between channels
         )
-        anchor_depths = get_ibl_anchor_depths(
-            aind_session.ecephys.get_latest_ibl_annotations(aind_session_id)
+        ibl_anchor_depths = aind_session.ecephys.get_latest_ibl_anchor_depths(
+            aind_session_id
         )
+        anchor_depths = {
+            # ProbeA_0 -> probeA
+            device_name.replace("Probe", "probe").split("_")[0]: depths
+            for device_name, depths in ibl_anchor_depths.items()
+        }
 
     if annotation_df is None:
         raise NoElectrodeDataError(
