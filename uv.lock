@@ -83,7 +83,7 @@ wheels = [
 
 [[package]]
 name = "aind-session"
-version = "0.3.25"
+version = "0.3.27"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aind-codeocean-pipeline-monitor" },
@@ -93,9 +93,9 @@ dependencies = [
     { name = "npc-session" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c6/8a/45101f1b9b452a6d94794ab25a6c01a320b4a08bcc42a893a8eb3b8e8d8d/aind_session-0.3.25.tar.gz", hash = "sha256:464fd48355d56b2f414a70d8ed625292490408cdfcaf3e884441218e969bb0ca", size = 47305, upload-time = "2026-07-20T02:18:43.821Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1d/0e/3cd1a0af36459ceec2bba594844bcfdb437f6deb02bcb9152f61417fdc50/aind_session-0.3.27.tar.gz", hash = "sha256:1c3eac13649d37c1c06175e9b778c85ca7d8c3ac248fc43abb6ab3168a0df341", size = 47538, upload-time = "2026-10-15T20:11:53.687Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/c9/4e108a78ce5561ac6480b0cbc6c685b8d3369c06946a76716b5d12fbc890/aind_session-0.3.25-py3-none-any.whl", hash = "sha256:ce7063bcb02255d616e935f70ea1dceb55314a9860aa0d623e46d7619f4838b3", size = 50078, upload-time = "2026-07-20T02:18:42.626Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/20/62fafb869e3888907d0a43105392b63097852858e2f3e08ecee78e56ba71/aind_session-0.3.27-py3-none-any.whl", hash = "sha256:c63daaf6525b732d1462d425166d8fafd839d817641a83ab869d854ae323f2fe", size = 50282, upload-time = "2026-10-15T20:11:52.647Z" },
 ]
 
 [[package]]
@@ -2391,7 +2391,7 @@ wheels = [
 
 [[package]]
 name = "npc-ephys"
-version = "0.1.54"
+version = "0.1.55"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "npc-io" },
@@ -2406,9 +2406,9 @@ dependencies = [
     { name = "wavpack-numcodecs" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8a/37/571a1df5843ffa2a85bc11a566f801b07f9b2926eaf7e9b37099329541f4/npc_ephys-0.1.54.tar.gz", hash = "sha256:a31e7c13a69b589e1988e35ae42f513b4612349ca7db839d19240ac4fa91c388", size = 53040, upload-time = "2026-11-21T07:18:11.925Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/88/71efa11341e706db8a81659f1457636906be5dd5acc2ac6b0e6fe9ebde41/npc_ephys-0.1.55.tar.gz", hash = "sha256:b8801de111a7b8b80bd6c45a7f3f1f11e8037716628e950bd6b486a0bcc1ee4f", size = 53812, upload-time = "2026-11-24T08:34:24.538Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/55/da/b3a5e7aefaee90074fc84ff009f7dae019d2d79a57b43840d146cb1f9efb/npc_ephys-0.1.54-py3-none-any.whl", hash = "sha256:479d576b8c5fc6d4fc41ca68c425ab0d3fdd7989417d016a189ef96070effed3", size = 47938, upload-time = "2026-11-21T07:18:10.787Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/31/053c161e3f56477fb5781bd421d746ae41e01d8617475662b19f1efb7cbd/npc_ephys-0.1.55-py3-none-any.whl", hash = "sha256:ab09ca75a6884a2c774a6a47e3dd78faf8fa97ba5eba9748991a6d669fc931bd", size = 48693, upload-time = "2026-11-24T08:34:23.699Z" },
 ]
 
 [package.optional-dependencies]
@@ -2437,7 +2437,7 @@ wheels = [
 
 [[package]]
 name = "npc-lims"
-version = "0.1.206"
+version = "0.1.208"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aind-session" },
@@ -2455,9 +2455,9 @@ dependencies = [
     { name = "types-pyyaml" },
     { name = "types-requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4d/d2/57d86c24ec53a033eb67a13951967d6958821cb1f8e6b24077a42fa47d32/npc_lims-0.1.206.tar.gz", hash = "sha256:69ae36d0627f2945fc9fec1a9c42167cd5124b2746e58dc53d7dc4c2ac2ea389", size = 69100, upload-time = "2026-11-24T00:33:26.849Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f6/58/1a3b315c5fcb62c5538273021bb803e0a519720c2ff70ebe2484f1801556/npc_lims-0.1.208.tar.gz", hash = "sha256:f8a34b0ef47baed3f285a757e6762663b8492fbf834856958f2b6892d1c9d876", size = 69858, upload-time = "2026-11-24T07:22:39.962Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/34/b702a438c0f15ea4ff0f67436e587e7279421aa1e8a500e09208d1defcdd/npc_lims-0.1.206-py3-none-any.whl", hash = "sha256:f3460a5559c9aa53cc0e4a246c8f88a19b035e444295f7a532b21dd488937ba9", size = 76954, upload-time = "2026-11-24T00:33:25.318Z" },
+    { url = "https://files.pythonhosted.org/packages/13/9e/14d6479c583717c64eff7c94421afa0c7541012f3cecd9741844312ccb85/npc_lims-0.1.208-py3-none-any.whl", hash = "sha256:29d563979462934b9a92a899809d72c50151956e912f3764c46869bc5d4096fd", size = 77518, upload-time = "2026-11-24T07:22:38.86Z" },
 ]
 
 [[package]]
@@ -2477,7 +2477,7 @@ wheels = [
 
 [[package]]
 name = "npc-samstim"
-version = "0.1.19"
+version = "0.1.20"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dynamicroutingtask" },
@@ -2486,9 +2486,9 @@ dependencies = [
     { name = "npc-sync" },
     { name = "numba" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/82/07/653be1588c8b244d8282db2aa077b32d3aac5a019c44c9b1c20350ca721a/npc_samstim-0.1.19.tar.gz", hash = "sha256:e16774eba9f7e7628a98f0b0336cfc4965b3df19c34092e90b050a8123b2460d", size = 33757, upload-time = "2026-11-20T02:33:48.379Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/99/07b9bc14c63c30220de0c4a21084ac6bf4f03f16899e800dd7d7e0d3c72f/npc_samstim-0.1.20.tar.gz", hash = "sha256:930893476e113e4420f4f27e99551af97f49668db4d7bef574aa9e1ab1095249", size = 33935, upload-time = "2026-12-02T22:20:43.201Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/28/dec9dfbc82df31e108378f0ddfaed119633dba73061014d4f99846528d61/npc_samstim-0.1.19-py3-none-any.whl", hash = "sha256:aea9305c5bf95d552f0209fedeed55c57c93781a922ca2f61621d0a99d1b0f65", size = 27801, upload-time = "2026-11-20T02:33:47.512Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/48/3078268f0105f16f42e07fd11b81eb1ef4fd2fadd2e51de28cb42656a02c/npc_samstim-0.1.20-py3-none-any.whl", hash = "sha256:ba7b1e2587318b86b63334a65785f01aaee31cef83a8130452e4008b6ff2d51a", size = 27956, upload-time = "2026-12-02T22:20:42.409Z" },
 ]
 
 [[package]]
@@ -2571,19 +2571,19 @@ requires-dist = [
     { name = "aind-data-access-api", extras = ["docdb"], marker = "extra == 'metadata'", specifier = ">=1.2.2" },
     { name = "aind-data-schema", marker = "extra == 'metadata'", specifier = "==2.4.0" },
     { name = "aind-data-schema-models", marker = "extra == 'metadata'", specifier = "==5.1.1" },
-    { name = "aind-session", specifier = ">=0.3.25" },
+    { name = "aind-session", specifier = ">=0.3.27" },
     { name = "dynamicroutingtask", specifier = ">=0.1.136" },
     { name = "hdmf", specifier = "==3.14.6" },
     { name = "marimo", marker = "extra == 'nb'" },
     { name = "matplotlib", specifier = ">=3.7.2" },
     { name = "ndx-pose", marker = "extra == 'ndx-pose'", specifier = "==0.1.1" },
-    { name = "npc-ephys", extras = ["nwb"], specifier = ">=0.1.54" },
+    { name = "npc-ephys", extras = ["nwb"], specifier = ">=0.1.55" },
     { name = "npc-io", specifier = ">=0.1.34" },
-    { name = "npc-lims", specifier = ">=0.1.206" },
+    { name = "npc-lims", specifier = ">=0.1.208" },
     { name = "npc-mvr", specifier = ">=0.1.23" },
-    { name = "npc-samstim", specifier = ">=0.1.19" },
+    { name = "npc-samstim", specifier = ">=0.1.20" },
     { name = "npc-session", specifier = ">=0.1.41" },
-    { name = "npc-stim", specifier = ">=0.1.39" },
+    { name = "npc-stim", specifier = ">=0.1.40" },
     { name = "npc-sync", specifier = ">=0.3.11" },
     { name = "numba", specifier = ">=0.57.1" },
     { name = "numcodecs", specifier = "<=0.16" },
@@ -2631,7 +2631,7 @@ wheels = [
 
 [[package]]
 name = "npc-stim"
-version = "0.1.39"
+version = "0.1.40"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "npc-io" },
@@ -2639,9 +2639,9 @@ dependencies = [
     { name = "npc-sync" },
     { name = "scipy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1a/e1/3f7f763d3168580423e6aa8fd6db8e9b5b91f12c8ea76f473dbf3dc42ad3/npc_stim-0.1.39.tar.gz", hash = "sha256:c5abe04a49ee91d1c5fd27eb7f06683a70a09cfdb38f48ad572964a3d548854f", size = 65824, upload-time = "2026-12-02T02:55:13.266Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/59/586185534df26353953b668bd099b8d3c84098312c4767c931ad8f527a5d/npc_stim-0.1.40.tar.gz", hash = "sha256:e013df6d76879dd867a1926d0b53b9a849ecca95a0347fabf704a9f1a87ebe89", size = 75485, upload-time = "2026-12-04T01:42:09.758Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2a/79/fa41ae3ebcab828fa70b3fc1d729c6a531c781cec07e8eac4723a1a7244a/npc_stim-0.1.39-py3-none-any.whl", hash = "sha256:08387ab9613c801c96e936fd1b874544b4684070c9ccd3325b503b121477e98d", size = 50088, upload-time = "2026-12-02T02:55:12.48Z" },
+    { url = "https://files.pythonhosted.org/packages/63/17/71216d435589d3275c9cfbb85fa55628dfa56f8884441e4533dd5df6a152/npc_stim-0.1.40-py3-none-any.whl", hash = "sha256:b530e2192186b217d3e413d9a78e28d4bc06e56be98e9d7dc82ec34b98f552c4", size = 56776, upload-time = "2026-12-04T01:42:08.887Z" },
 ]
 
 [[package]]
