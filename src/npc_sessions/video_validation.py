@@ -190,6 +190,8 @@ def check_frame_times_with_camera_input(
         fraction_in_window=frac,
         max_consecutive_out=int(max_out),
         median_offset_ms=float(np.median(d) * 1e3),
-        first_out_time=float(t[~inside][0] + d[~inside][0]) if (~inside).any() else np.nan,
+        first_out_time=(
+            float(t[~inside][0] + d[~inside][0]) if (~inside).any() else np.nan
+        ),
         frame_offsets=tuple(segs),
     )

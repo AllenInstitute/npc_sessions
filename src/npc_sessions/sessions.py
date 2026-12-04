@@ -479,7 +479,11 @@ class DynamicRoutingSession:
                 return reason
         for parent in self._get_nwb_container_parents(name):
             if parent_reason := self.get_nwb_container_exclusion_reason(parent):
-                return parent_reason if parent_reason.startswith(f"{parent} excluded") else f"{parent} excluded ({parent_reason})"
+                return (
+                    parent_reason
+                    if parent_reason.startswith(f"{parent} excluded")
+                    else f"{parent} excluded ({parent_reason})"
+                )
         return None
 
     def is_excluded_nwb_container(self, name: str) -> bool:
@@ -741,9 +745,7 @@ class DynamicRoutingSession:
         for name, reason in self.excluded_nwb_containers.items():
             notes = "; ".join([notes, f"{name} excluded: {reason}"])
         try:
-            excluded_cameras = (
-                dict(self.mvr.excluded_cameras) if self.is_video else {}
-            )
+            excluded_cameras = dict(self.mvr.excluded_cameras) if self.is_video else {}
         except Exception as exc:
             logger.warning(
                 f"{self.id} could not check excluded cameras for notes: {exc!r}"
@@ -3633,10 +3635,8 @@ class DynamicRoutingSession:
                     "untestable", f"no frame times or info json: {exc!r}"
                 )
                 continue
-            checks[camera_name] = (
-                video_validation.check_frame_times_with_camera_input(
-                    frame_times, info, lick_onsets
-                )
+            checks[camera_name] = video_validation.check_frame_times_with_camera_input(
+                frame_times, info, lick_onsets
             )
         return checks
 
@@ -4918,9 +4918,7 @@ class DynamicRoutingSurfaceRecording(DynamicRoutingSession):
             )
             main_rec_probes_to_skip = set()
         return tuple(
-            sorted(
-                main_rec_probes_to_skip | probes_with_tip_channel_bank | manual_skip
-            )
+            sorted(main_rec_probes_to_skip | probes_with_tip_channel_bank | manual_skip)
         )
 
     @property
