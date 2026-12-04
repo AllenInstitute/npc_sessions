@@ -4,6 +4,7 @@ import contextlib
 import functools
 import logging
 import typing
+from collections.abc import Mapping, Sequence
 
 from npc_sessions._lazy import lazy_import
 
@@ -103,34 +104,51 @@ def is_white_matter(structure: str) -> bool:
     return structure[0].islower()
 
 
-def reassign_white_matter(electrodes: pd.DataFrame) -> pd.DataFrame:
+def reassign_white_matter(
+    electrodes: pd.DataFrame,
+    anchor_depths: Mapping[str, Sequence[float]] | None = None,
+) -> pd.DataFrame:
     """Reassign `location` and `structure` of white-matter channels to those of
     the nearest (CCF euclidean distance) non-white-matter, in-brain channel on
-    the same probe. The original `structure` is kept in `raw_structure`.
+    the same probe, within the same segment between alignment anchors. The
+    original `structure` is kept in `raw_structure`.
 
-    Equivalent to the TissueCyte post-processing, without alignment anchors:
-    the nearest grey matter anywhere along the probe is used. Probes with no
-    grey-matter channels are left unchanged.
+    Follows the TissueCyte post-processing
+    (Tissuecyte_Annotation/Software/merge_white_matter_channels.py):
+    - segments are bounded by consecutive anchors (exclusive), plus the
+      segment below the deepest anchor
+    - channels at an anchor or above the shallowest anchor are not reassigned
+    - segments with no grey matter are left unchanged
+
+    `anchor_depths` maps `group_name` to anchor positions along the probe, in
+    the same units as the `axial` column (microns from the tip). Probes with no
+    anchors on the probe are reassigned using the whole probe as one segment.
 
     >>> df = pd.DataFrame({
-    ...     'group_name': ['probeA'] * 5,
-    ...     'channel': [0, 1, 2, 3, 4],
-    ...     'location': ['CA1', 'alv', 'alv', 'VISp6a', 'out of brain'],
-    ...     'structure': ['CA1', 'alv', 'alv', 'VISp', 'out of brain'],
-    ...     'x': [0.0, 10, 30, 40, float('nan')], 'y': [0.0] * 5, 'z': [0.0] * 5,
+    ...     'group_name': ['probeA'] * 6,
+    ...     'channel': [0, 1, 2, 3, 4, 5],
+    ...     'axial': [0.0, 20, 40, 60, 80, 100],
+    ...     'location': ['CA1', 'alv', 'alv', 'VISp6a', 'scwm', 'out of brain'],
+    ...     'structure': ['CA1', 'alv', 'alv', 'VISp', 'scwm', 'out of brain'],
+    ...     'x': [0.0, 10, 30, 40, 50, float('nan')], 'y': [0.0] * 6, 'z': [0.0] * 6,
     ... })
     >>> out = reassign_white_matter(df)
     >>> out['structure'].tolist()
-    ['CA1', 'CA1', 'VISp', 'VISp', 'out of brain']
+    ['CA1', 'CA1', 'VISp', 'VISp', 'VISp', 'out of brain']
     >>> out['location'].tolist()
-    ['CA1', 'CA1', 'VISp6a', 'VISp6a', 'out of brain']
+    ['CA1', 'CA1', 'VISp6a', 'VISp6a', 'VISp6a', 'out of brain']
     >>> out['raw_structure'].tolist()
-    ['CA1', 'alv', 'alv', 'VISp', 'out of brain']
+    ['CA1', 'alv', 'alv', 'VISp', 'scwm', 'out of brain']
+
+    Anchor at 30 um: channel 2 can't take VISp from across the anchor, and
+    channel 4 is above the shallowest anchor:
+    >>> reassign_white_matter(df, {'probeA': [30.0]})['structure'].tolist()
+    ['CA1', 'CA1', 'alv', 'VISp', 'scwm', 'out of brain']
     """
     df = electrodes.copy()
     df["raw_structure"] = df["structure"]
     coords = ["x", "y", "z"]
-    for _, probe in df.groupby("group_name"):
+    for group_name, probe in df.groupby("group_name"):
         has_coords = probe[coords].notna().all(axis=1).to_numpy()
         is_wm_label = probe["structure"].map(is_white_matter).to_numpy(dtype=bool)
         is_grey = (
@@ -141,17 +159,66 @@ def reassign_white_matter(electrodes: pd.DataFrame) -> pd.DataFrame:
         is_wm = is_wm_label & has_coords
         if not is_wm.any() or not is_grey.any():
             continue
-        grey = probe[is_grey]
-        wm = probe[is_wm]
-        distance = np.linalg.norm(
-            wm[coords].to_numpy(dtype=float)[:, None, :]
-            - grey[coords].to_numpy(dtype=float)[None, :, :],
-            axis=-1,
+        segments: list[np.ndarray] = []
+        depth = probe["axial"].to_numpy(dtype=float) if "axial" in probe else None
+        anchors = sorted(
+            a
+            for a in (anchor_depths or {}).get(str(group_name), ())
+            if depth is not None and depth.min() <= a <= depth.max()
         )
-        nearest = grey.iloc[distance.argmin(axis=1)]
-        df.loc[wm.index, "location"] = nearest["location"].to_numpy()
-        df.loc[wm.index, "structure"] = nearest["structure"].to_numpy()
+        if depth is None or not anchors:
+            segments.append(np.ones(len(probe), dtype=bool))
+        else:
+            bounds = [-np.inf, *anchors]
+            for lower, upper in zip(bounds[:-1], bounds[1:], strict=True):
+                segments.append((depth > lower) & (depth < upper))
+        for in_segment in segments:
+            seg_wm, seg_grey = is_wm & in_segment, is_grey & in_segment
+            if not seg_wm.any() or not seg_grey.any():
+                continue
+            grey = probe[seg_grey]
+            wm = probe[seg_wm]
+            distance = np.linalg.norm(
+                wm[coords].to_numpy(dtype=float)[:, None, :]
+                - grey[coords].to_numpy(dtype=float)[None, :, :],
+                axis=-1,
+            )
+            nearest = grey.iloc[distance.argmin(axis=1)]
+            df.loc[wm.index, "location"] = nearest["location"].to_numpy()
+            df.loc[wm.index, "structure"] = nearest["structure"].to_numpy()
     return df
+
+
+def get_ibl_anchor_depths(
+    annotations: Mapping[str, Mapping[str, typing.Any]],
+) -> dict[str, list[float]]:
+    """Alignment anchors (reference lines) from the IBL ephys alignment GUI, as
+    microns from the probe tip (same space as channel `axial` depths), keyed by
+    group_name (e.g. 'probeA').
+
+    Uses the most recent entry in each probe's `previous_alignments`
+    (`{datetime: [feature, track]}`, in meters); `feature` holds the anchor
+    positions in channel-depth space. Points beyond the probe (the GUI's
+    padding at the ends, e.g. -6000 / 6000 um, and offsets below the tip) are
+    kept here and filtered against channel depths in `reassign_white_matter`.
+
+    >>> get_ibl_anchor_depths({'ProbeA_0': {'previous_alignments': {
+    ...     '2025-01-01T00:00:00': [[-0.006, 0.003], [-0.006, 0.0025]],
+    ...     '2025-02-01T00:00:00': [
+    ...         [-0.006, -0.0002, 0.0031, 0.006], [-0.006, 0, 0.0025, 0.005]
+    ...     ],
+    ... }}})
+    {'probeA': [-6000.0, -200.0, 3100.0, 6000.0]}
+    """
+    anchors: dict[str, list[float]] = {}
+    for device_name, annotation in annotations.items():
+        previous = annotation.get("previous_alignments") or {}
+        if not previous:
+            continue
+        feature, _track = previous[max(previous)]
+        group_name = device_name.replace("Probe", "probe").split("_")[0]
+        anchors.setdefault(group_name, []).extend(round(f * 1e6, 3) for f in feature)
+    return anchors
 
 
 def get_tissuecyte_electrodes_table(
@@ -238,11 +305,13 @@ def get_ibl_electrodes_table(
     >>> list(df.columns)
     ['group_name', 'channel', 'location', 'structure', 'x', 'y', 'z', 'raw_structure']
 
-    White-matter channels are reassigned to the nearest grey-matter area (see
-    `reassign_white_matter`), as for TissueCyte annotations.
+    White-matter channels are reassigned to the nearest grey-matter area
+    between alignment anchors (see `reassign_white_matter`), as for TissueCyte
+    annotations.
     """
     # try 2 sources
     annotation_df: pl.DataFrame | None = None
+    anchor_depths: dict[str, list[float]] = {}
 
     aind_sessions = aind_session.get_sessions(*session.split("_")[:2])
     if not aind_sessions:
@@ -255,7 +324,11 @@ def get_ibl_electrodes_table(
         annotation_df = pl.DataFrame(
             aind_session.ecephys.get_latest_ibl_annotations(
                 aind_session_id, as_ccf_records=True
-            )
+            ),
+            infer_schema_length=None,  # keys can differ between channels
+        )
+        anchor_depths = get_ibl_anchor_depths(
+            aind_session.ecephys.get_latest_ibl_annotations(aind_session_id)
         )
 
     if annotation_df is None:
@@ -301,9 +374,11 @@ def get_ibl_electrodes_table(
             pl.col("y").fill_null(pl.lit(float("nan"))),
             pl.col("z").fill_null(pl.lit(float("nan"))),
         )
-        .select("group_name", "channel", "location", "structure", "x", "y", "z")
+        .select(
+            "group_name", "channel", "location", "structure", "x", "y", "z", "axial"
+        )
     ).to_pandas()
-    return reassign_white_matter(df)
+    return reassign_white_matter(df, anchor_depths).drop(columns="axial")
 
 
 if __name__ == "__main__":
