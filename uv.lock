@@ -83,7 +83,7 @@ wheels = [
 
 [[package]]
 name = "aind-session"
-version = "0.3.27"
+version = "0.3.28"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aind-codeocean-pipeline-monitor" },
@@ -93,9 +93,9 @@ dependencies = [
     { name = "npc-session" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1d/0e/3cd1a0af36459ceec2bba594844bcfdb437f6deb02bcb9152f61417fdc50/aind_session-0.3.27.tar.gz", hash = "sha256:1c3eac13649d37c1c06175e9b778c85ca7d8c3ac248fc43abb6ab3168a0df341", size = 47538, upload-time = "2026-10-15T20:11:53.687Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ff/bd/965e09bfa4dc6b555b681456f78acfe1a60d30c1fea9bef885f0eee338f2/aind_session-0.3.28.tar.gz", hash = "sha256:f87c46738918fec8035cd6046dfb6f8b89c02717453aaa04436300cf54259cff", size = 48587, upload-time = "2026-12-04T23:30:06.736Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7c/20/62fafb869e3888907d0a43105392b63097852858e2f3e08ecee78e56ba71/aind_session-0.3.27-py3-none-any.whl", hash = "sha256:c63daaf6525b732d1462d425166d8fafd839d817641a83ab869d854ae323f2fe", size = 50282, upload-time = "2026-10-15T20:11:52.647Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/a8/67ab7ef511d2d2b051588a7e07b796688742a98762d863b83dfe2ed62124/aind_session-0.3.28-py3-none-any.whl", hash = "sha256:3f971291a3efac083971174f4355838f40140864f161551bfdfd782f9c36f718", size = 51242, upload-time = "2026-12-04T23:30:05.666Z" },
 ]
 
 [[package]]
@@ -2571,7 +2571,7 @@ requires-dist = [
     { name = "aind-data-access-api", extras = ["docdb"], marker = "extra == 'metadata'", specifier = ">=1.2.2" },
     { name = "aind-data-schema", marker = "extra == 'metadata'", specifier = "==2.4.0" },
     { name = "aind-data-schema-models", marker = "extra == 'metadata'", specifier = "==5.1.1" },
-    { name = "aind-session", specifier = ">=0.3.27" },
+    { name = "aind-session", specifier = ">=0.3.28" },
     { name = "dynamicroutingtask", specifier = ">=0.1.136" },
     { name = "hdmf", specifier = "==3.14.6" },
     { name = "marimo", marker = "extra == 'nb'" },
