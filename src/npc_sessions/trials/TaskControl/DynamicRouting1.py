@@ -164,7 +164,11 @@ class DynamicRouting1(TaskControl):
 
     @cached_property
     def _unique_opto_waveforms(self) -> tuple[npc_samstim.Waveform, ...]:
-        return tuple({w for w in self._opto_stim_waveforms if w is not None})
+        # order of first appearance (not a set: hash order varies between runs, which
+        # permuted the indices in `opto_stim_name`)
+        return tuple(
+            dict.fromkeys(w for w in self._opto_stim_waveforms if w is not None)
+        )
 
     @property
     def _aud_stim_recordings(
@@ -1162,7 +1166,7 @@ class DynamicRouting1(TaskControl):
             )[: self._len]
         else:
             logger.warning("No known opto location data found")
-            u = tuple(set(self._galvo_voltage_xy))
+            u = tuple(dict.fromkeys(self._galvo_voltage_xy))  # first appearance
             result = np.asarray(
                 [f"unlabeled{u.index(xy)}" for xy in self._galvo_voltage_xy], dtype=str
             )
@@ -1529,12 +1533,16 @@ class DynamicRouting1(TaskControl):
 
     @cached_property
     def is_single_opto_location(self) -> npt.NDArray[np.bool_]:
-        """only one optogenetic inactivation was applied during the trial"""
+        """only one optogenetic inactivation location was targeted during the trial
+        (False for trials without opto)"""
         if not self._is_galvo_opto:
             return np.full(self._len, np.nan)
         self.assert_single_opto_device()
         return np.array(
-            [len(locations) > 1 for locations in self._opto_location_bregma_x]
+            [
+                np.sum(~np.isnan(np.asarray(locations, dtype=float))) == 1
+                for locations in self._opto_location_bregma_x
+            ]
         )
 
     #! needs testing

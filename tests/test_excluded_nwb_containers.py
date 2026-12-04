@@ -97,3 +97,29 @@ def test_dependent_of_excluded_parent_passes_validation() -> None:
     session = _session(["trials", "performance"])
     session.get_nwb_container_exclusion_reason("trials")
     session._validate_nwb_container_exclusions()
+
+
+def _notes_session(is_video: bool, mvr=None, _is_video=None) -> DynamicRoutingSession:
+    session = _session(None)
+    # (timing/stim checks fail without data: `notes` logs and skips them)
+    session.is_video = is_video  # overrides cached_property
+    if _is_video is not None:
+        session._is_video = _is_video
+    if mvr is not None:
+        session.mvr = mvr  # overrides cached_property
+    return session
+
+
+def test_notes_list_excluded_cameras_when_all_excluded() -> None:
+    mvr = types.SimpleNamespace(excluded_cameras={"eye": "too many lost frames"})
+    # all cameras excluded: is_video False, but mvr was built while checking it
+    notes = _notes_session(is_video=False, mvr=mvr).notes
+    assert notes == "eye camera video data excluded: too many lost frames"
+    assert _notes_session(is_video=True, mvr=mvr).notes == notes
+
+
+def test_notes_dont_build_mvr_without_video() -> None:
+    # no video found / mvr never built: notes must not build it
+    assert _notes_session(is_video=False).notes is None
+    mvr = types.SimpleNamespace(excluded_cameras={"eye": "x"})
+    assert _notes_session(is_video=False, mvr=mvr, _is_video=False).notes is None

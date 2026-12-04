@@ -208,6 +208,40 @@ def _n_trials_in_stim_file(trials: TaskControl.TaskControl) -> int:
     return int(index.max()) + 1 if index.size else 0
 
 
+def _build_session_description(
+    base: str, is_opto: bool, is_video: bool, is_sync: bool
+) -> str:
+    """Append optional data streams to the base description of a session.
+
+    >>> _build_session_description('ecephys session (day 1) with behavioral task data (day 74)', False, False, True)
+    'ecephys session (day 1) with behavioral task data (day 74)'
+    >>> _build_session_description('session', False, True, True)
+    'session, with video recording of behavior'
+    >>> _build_session_description('session', True, False, True)
+    'session, with optogenetic inactivation during task'
+    >>> _build_session_description('training session with behavioral task data (day 3)', True, True, True)
+    'training session with behavioral task data (day 3), with optogenetic inactivation during task and video recording of behavior'
+    >>> _build_session_description('session', False, False, False)
+    'session, without precise timing information'
+    >>> _build_session_description('session', True, True, False)
+    'session, with optogenetic inactivation during task and video recording of behavior, without precise timing information'
+    """
+    extras = [
+        name
+        for name, present in (
+            ("optogenetic inactivation during task", is_opto),
+            ("video recording of behavior", is_video),
+        )
+        if present
+    ]
+    description = base
+    if extras:
+        description += ", with " + " and ".join(extras)
+    if not is_sync:
+        description += ", without precise timing information"
+    return description
+
+
 def _dynamic_table_from_dataframe(**kwargs: Any) -> pynwb.core.DynamicTable:
     """`pynwb.core.DynamicTable.from_dataframe`, but also for an empty dataframe (hdmf fails
     on `df[col].iloc[0]`): the table is built with typed, empty columns (#202)."""
@@ -745,7 +779,16 @@ class DynamicRoutingSession:
         for name, reason in self.excluded_nwb_containers.items():
             notes = "; ".join([notes, f"{name} excluded: {reason}"])
         try:
-            excluded_cameras = dict(self.mvr.excluded_cameras) if self.is_video else {}
+            # list excluded cameras even when all were excluded (`is_video` False):
+            # evaluating `is_video` builds `mvr` (cached) unless video was disabled or
+            # every camera was excluded via `excluded_nwb_containers` (already noted
+            # above) - don't build `mvr` here for sessions where `is_video` didn't
+            excluded_cameras = (
+                dict(self.mvr.excluded_cameras)
+                if getattr(self, "_is_video", None) is not False
+                and (self.is_video or "mvr" in self.__dict__)
+                else {}
+            )
         except Exception as exc:
             logger.warning(
                 f"{self.id} could not check excluded cameras for notes: {exc!r}"
@@ -839,25 +882,14 @@ class DynamicRoutingSession:
         """Uses `is_` bools to construct a text description.
         - won't be correct if testing with datastreams manually disabled
         """
-        opto = ", with optogenetic inactivation during task" if self.is_opto else ""
-        video = ", with video recording of behavior" if self.is_video else ""
-        sync = ", without precise timing information" if not self.is_sync else ""
         if not self.is_task and not self.is_ephys:
             description = "session"
             if self.info and (e := self.info.experiment_day) is not None:
                 description += f" (day {e})"
-            description += opto
-            description += video
-            description += sync
-            return description
-        if not self.is_ephys:
+        elif not self.is_ephys:
             description = "training session with behavioral task data"
             if self.info and (b := self.info.behavior_day) is not None:
                 description += f" (day {b})"
-            description += opto
-            description += video
-            description += sync
-            return description
         else:
             description = "ecephys session"
             if self.info and (e := self.info.experiment_day) is not None:
@@ -873,13 +905,11 @@ class DynamicRoutingSession:
             )
             if self.info and (b := self.info.behavior_day) is not None:
                 description += f" (day {b})"
-            description += opto
-            description += video
-            description += sync
-        return (
-            ", with ".join(description.split(", with ")[:-1])
-            + " and "
-            + description.split(", with ")[-1]
+        return _build_session_description(
+            description,
+            is_opto=self.is_opto,
+            is_video=self.is_video,
+            is_sync=self.is_sync,
         )
 
     @property
