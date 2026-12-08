@@ -67,7 +67,7 @@ LP_VIDEO_FEATURES_MAPPING = {
         "tongue_base_l",
         "tongue_tip",
     ),
-    "face": (
+    "face": (  # same 11 keypoints as side model (checked against LPFaceParts output csv)
         "eye_top_l",
         "eye_bottom_l",
         "whisker_pad_l_top",
@@ -75,11 +75,10 @@ LP_VIDEO_FEATURES_MAPPING = {
         "ear_tip_l",
         "ear_base_l",
         "nostril_l",
-        "nostril_r",
         "nose_tip",
+        "jaw",
         "tongue_base_l",
         "tongue_tip",
-        "tongue_base_r",
     ),
 }
 

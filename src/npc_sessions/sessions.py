@@ -4496,16 +4496,17 @@ class DynamicRoutingSession:
         )
         column_descriptions = {}
         for feature in ("cr", "eye", "pupil"):
+            # column names use the abbreviated feature (`cr_*`); descriptions use the full name
             feature_name = "corneal reflection" if feature == "cr" else feature
             for column_name, description in {
-                f"{feature_name}_center_x": f"center of {feature_name} ellipse in pixels, with (0, 0) at top-left of frame",
-                f"{feature_name}_center_y": f"center of {feature_name} ellipse in pixels, with (0, 0) at top-left of frame",
-                f"{feature_name}_area": f"area of {feature_name} ellipse in pixels^2",
-                f"{feature_name}_width": f"length of semi-major axis of {feature_name} ellipse in pixels",
-                f"{feature_name}_height": f"length of semi-minor axis of {feature_name} ellipse in pixels",
-                f"{feature_name}_phi": f"counterclockwise rotation of major-axis of {feature_name} ellipse, relative to horizontal-axis of video, in radians",
-                f"{feature_name}_average_confidence": f"mean confidence [0-1] for the up-to-12 points from DLC used to fit {feature_name} ellipse",
-                f"is_{feature_name}_fit_high_confidence": f"[bool] frames where a minimum number of high confidence points are used to fit {feature_name} ellipse (should filter out artifacts caused by blinking, grooming, poor lighting)",
+                f"{feature}_center_x": f"center of {feature_name} ellipse in pixels, with (0, 0) at top-left of frame",
+                f"{feature}_center_y": f"center of {feature_name} ellipse in pixels, with (0, 0) at top-left of frame",
+                f"{feature}_area": f"area of {feature_name} in pixels^2, computed as pi * {feature}_width^2 (assumes a circle with radius equal to the semi-major axis of the fitted ellipse)",
+                f"{feature}_width": f"length of semi-major axis of {feature_name} ellipse in pixels",
+                f"{feature}_height": f"length of semi-minor axis of {feature_name} ellipse in pixels",
+                f"{feature}_phi": f"counterclockwise rotation of major-axis of {feature_name} ellipse, relative to horizontal-axis of video, in radians",
+                f"{feature}_average_confidence": f"mean DLC likelihood [0-1] across the 12 tracked {feature_name} points",
+                f"{feature}_is_bad_frame": f"[bool] frames with no valid {feature_name} ellipse (ellipse parameters are NaN): fewer than 6 points with likelihood > 0.2, or the fit failed validity checks (e.g. outside the eye ellipse, or within 2 frames of an invalid eye ellipse, which filters out blinks)",
             }.items():
                 column_descriptions[column_name] = description
 
