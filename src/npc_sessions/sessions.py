@@ -4506,7 +4506,7 @@ class DynamicRoutingSession:
                 f"{feature}_height": f"length of semi-minor axis of {feature_name} ellipse in pixels",
                 f"{feature}_phi": f"counterclockwise rotation of major-axis of {feature_name} ellipse, relative to horizontal-axis of video, in radians",
                 f"{feature}_average_confidence": f"mean DLC likelihood [0-1] across the 12 tracked {feature_name} points",
-                f"{feature}_is_bad_frame": f"[bool] frames with no valid {feature_name} ellipse (ellipse parameters are NaN): fewer than 6 points with likelihood > 0.2, or the fit failed validity checks (e.g. outside the eye ellipse, or within 2 frames of an invalid eye ellipse, which filters out blinks)",
+                f"is_{feature}_fit_high_confidence": f"[bool] frames with a valid {feature_name} ellipse: at least 6 points with likelihood > 0.2 and the fit passed validity checks (e.g. center within the eye ellipse, not within 2 frames of an invalid eye ellipse, which filters out blinks). Ellipse parameters are NaN where False",
             }.items():
                 column_descriptions[column_name] = description
 

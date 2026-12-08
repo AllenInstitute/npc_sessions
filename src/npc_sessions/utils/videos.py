@@ -223,6 +223,12 @@ def get_ellipse_session_dataframe_from_h5(session: str) -> pd.DataFrame:
             or "phi" in col_name
         }
         df_ellipse.rename(new_col_name_map, axis=1, inplace=True)
+        # capsule writes `<feature>_is_bad_frame` (True where no valid ellipse): store the
+        # inverse with a clearer name
+        if (bad := f"{field_name}_is_bad_frame") in df_ellipse.columns:
+            df_ellipse[f"is_{field_name}_fit_high_confidence"] = ~df_ellipse.pop(
+                bad
+            ).astype(bool)
         eye_tracking_dfs.append(df_ellipse)
 
     eye_tracking_data = pd.concat(eye_tracking_dfs, axis=1)
